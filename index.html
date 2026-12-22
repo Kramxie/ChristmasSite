@@ -32,7 +32,9 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 </style>
 </head>
 <body>
-<section id="intro" class="screen on"><canvas id="c"></canvas><button class="pill" id="skip">Skip</button></section>
+<section id="startScreen" class="screen on"><button class="pill" id="go">🎁 Tap to open your gift</button></section>
+<button class="pill" id="mute" aria-label="Music on or off" style="position:fixed;top:16px;left:16px;z-index:9;display:none">🔊</button>
+<section id="intro" class="screen"><canvas id="c"></canvas><button class="pill" id="skip">Skip</button></section>
 <section id="envScreen" class="screen">
   <button id="env" aria-label="Open the letter"><i class="back"></i><i class="paper"></i><i class="front"></i><i class="flap"></i><i class="seal">♥</i></button>
   <p class="hint"></p>
@@ -43,10 +45,9 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 // ===== EDIT HERE =====
 const CONFIG = {
   her: "Lara",
-  song: "", // example: "song.mp3" (same folder as this file)
+  song: "TheChristmasSong.mp3", // your copy of Olivia Dean - The Christmas Song, same folder
   letter: `Dear Lara,
-
-
+  
 I just wanna say na I'm really thankful na nakilala kita this year. Isa ka talaga sa mga unexpected blessings na dumating sa buhay ko, and I'm genuinely happy na naging part ka ng year ko.
 
 I know this year hasn't always been easy for you, and I've seen how hard you've been trying, especially with your reviews and everything you have to deal with. I hope na this Christmas gives you time to rest, enjoy, and appreciate yourself a little more.
@@ -155,16 +156,13 @@ function loop(now){
   frame(calm?10:t);
   if(t>(calm?3:10))endIntro();else requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
 $('skip').onclick=endIntro;
 
 // Envelope and letter
 const env=$('env'),letter=$('letter');
-const song=CONFIG.song&&new Audio(CONFIG.song);
 let busy=false,timer;
 env.onclick=async()=>{
   if(busy)return;busy=true;
-  if(song)song.play().catch(()=>{});
   for(const [step,ms] of [['s1',600],['s2',900],['s3',1100]]){env.classList.add(step);await wait(ms)}
   show('letterScreen');letter.textContent='';await wait(900);type();
 };
@@ -185,6 +183,44 @@ for(let i=0;i<28;i++){
   f.style.cssText=`left:${Math.random()*100}%;width:${d}px;height:${d}px;opacity:${.3+Math.random()*.5};animation-duration:${7+Math.random()*8}s;animation-delay:-${Math.random()*15}s`;
   document.body.append(f);
 }
+
+// Background music: your mp3 if CONFIG.song is set, otherwise a music-box "Silent Night" (1818)
+let song,ac,vol,next=0,muted=false;
+const KEY={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const TUNE='G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,'+
+'A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,'+
+'D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1.5,G4 .5,E4 1,G4 1.5,F4 .5,D4 1,C4 6';
+function note(f,at){
+  for(const [mult,level] of [[1,.07],[2,.15],[4,.025]]){
+    const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f*mult;
+    a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(level,at+.01);a.gain.exponentialRampToValueAtTime(.001,at+1.8);
+    o.connect(a);a.connect(vol);o.start(at);o.stop(at+1.8);
+  }
+}
+function playTune(){
+  let at=Math.max(next,ac.currentTime+.1);
+  for(const item of TUNE.split(',')){
+    const [n,beats]=item.split(' ');
+    note(440*2**((KEY[n[0]]+12*(+n[1]+1)-69)/12),at);at+=beats*.55;
+  }
+  next=at;
+}
+function musicBox(){playTune();setInterval(()=>{if(ac.currentTime>next-.5)playTune()},250)}
+function startMusic(){
+  ac=new (window.AudioContext||window.webkitAudioContext)();vol=ac.createGain();vol.connect(ac.destination);ac.resume();
+  if(!CONFIG.song)return musicBox();
+  song=new Audio(CONFIG.song);song.loop=true;song.volume=.6;
+  song.onerror=()=>{song=null;vol.gain.value=muted?0:1;musicBox()}; // file missing: use the music box
+  song.play().catch(()=>{});
+}
+$('go').onclick=()=>{
+  if(done||start!==undefined||ac||song)return;
+  startMusic();$('mute').style.display='';show('intro');requestAnimationFrame(loop);
+};
+$('mute').onclick=()=>{
+  muted=!muted;if(song)song.muted=muted;else vol.gain.value=muted?0:1;
+  $('mute').textContent=muted?'🔇':'🔊';
+};
 </script>
 </body>
 </html>
