@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>For Lara</title>
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:Georgia,serif}
@@ -34,9 +35,23 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 #count div{min-width:64px;padding:12px 6px;border-radius:12px;background:#ffffff14;border:1px solid #ffe7d044;text-align:center;font-size:.75rem;text-transform:uppercase}
 #count b{display:block;font-size:2rem}
 .lockText{font:600 1.7rem 'Dancing Script',cursive;text-align:center}
+#reasons{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:16px;right:16px;max-width:420px;margin:auto;text-align:center;opacity:0;visibility:hidden;transform:translateY(24px);transition:.8s}
+#reasons.on{opacity:1;visibility:visible;transform:none}
+#card{background:#2a0e14e6;border:1px solid #ffe7d055;border-radius:16px;padding:12px 18px;font:600 1.35rem/1.4 'Dancing Script',cursive}
+#found{display:block;font:.75rem Georgia,serif;opacity:.7}
+#toLetter{display:none;margin-top:10px}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#note{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000d;padding:20px;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+#note.on{opacity:1;visibility:visible;transition:opacity .6s}
+#big{width:min(72vw,280px);aspect-ratio:1}
+#msg{margin-top:-40px;max-width:320px;background:#fff6e6;color:#4a2028;border-radius:12px;padding:20px 24px;text-align:center;font:600 1.25rem/1.5 'Lora',Georgia,serif;box-shadow:0 0 40px #ffb27e66;transform-origin:top;transform:translateY(-70px) scaleY(0);transition:transform .5s}
+#note.on #msg{transform:none;transition:transform .7s .8s}
+#note small{margin-top:14px;opacity:.7}
 </style>
 </head>
 <body>
+<canvas id="rain"></canvas>
+<div id="note" role="dialog"><canvas id="big" width="520" height="520"></canvas><p id="msg"></p><small>tap to close</small></div>
 <section id="lockScreen" class="screen">
   <p class="lockText" id="lockTitle"></p>
   <button id="gift" aria-label="Locked gift">🎁</button>
@@ -45,7 +60,7 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 </section>
 <section id="startScreen" class="screen"><button class="pill" id="go">🎁 Tap to open your gift</button></section>
 <button class="pill" id="mute" aria-label="Music on or off" style="position:fixed;top:16px;left:16px;z-index:9;display:none">🔊</button>
-<section id="intro" class="screen"><canvas id="c"></canvas><button class="pill" id="skip">Skip</button></section>
+<section id="intro" class="screen"><canvas id="c"></canvas><button class="pill" id="skip">Skip</button><div id="reasons"><div id="card" aria-live="polite"><p id="reason">Tap a glowing rose 🌹</p><small id="found"></small></div><button class="pill" id="toLetter">Open my letter 💌</button></div></section>
 <section id="envScreen" class="screen">
   <button id="env" aria-label="Open the letter"><i class="back"></i><i class="paper"></i><i class="front"></i><i class="flap"></i><i class="seal">♥</i></button>
   <p class="hint"></p>
@@ -56,6 +71,34 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 // ===== EDIT HERE =====
 const CONFIG = {
   her: "Lara",
+  notes: [ // inside the falling carnations
+    "Take it easy, baby. You deserve to rest.",
+    "Please don't forget to eat.",
+    "Drink some water, baby.",
+    "You don't have to do everything today.",
+    "It's okay to take a break.",
+    "Be gentle with yourself.",
+    "Your health matters more than your deadlines.",
+    "You deserve peaceful days, too.",
+    "Resting doesn't mean you're falling behind.",
+    "Don't be too hard on yourself, baby.",
+    "You can do it, baby. I believe in you.",
+    "I'm proud of every little progress you make.",
+    "Trust yourself a little more.",
+    "You're more capable than you think.",
+    "One page at a time, baby.",
+    "Your hard work will pay off.",
+    "You've come so far already.",
+    "Keep going, future success story.",
+    "I'm rooting for you, always.",
+    "I can't wait to celebrate your success."
+  ],
+  reasons: [ // one per rose; a 5th goes on the middle flower
+    "I like your eyes when you smile",
+    "I love how you handle the situations",
+    "I love your little smiles (u look like ali hehe)",
+    "I love how you're so sipag"
+  ],
   unlock: "2026-12-25T00:00:00+08:00", // Philippine time. Use "" to turn the lock off
   song: "TheChristmasSong.mp3", // your copy of Olivia Dean - The Christmas Song, same folder
   letter: `Dear Lara,
@@ -149,13 +192,14 @@ function piece(q,t){
 }
 const stars=Array.from({length:26},()=>[rand(30,370),rand(110,480)]);
 function frame(t){
-  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
   g.setTransform(S,0,0,S,(W-VW*S)/2,(H-VH*S)/2);
   const glow=g.createRadialGradient(200,300,0,200,300,260);
   glow.addColorStop(0,`rgba(255,150,110,${.3*E(t,6,3)})`);glow.addColorStop(1,'rgba(255,150,110,0)');
   g.fillStyle=glow;g.fillRect(-60,40,520,520);
   g.save();const b=1+.012*Math.sin((t-9)*4)*E(t,8.9,.4);g.translate(200,360);g.scale(b,b);g.translate(-200,-360);
   pieces.forEach(q=>piece(q,t));g.restore();
+  if(asking)drawSpots(t);
   g.textAlign='center';g.fillStyle='#ffe7a8';g.font='14px serif';
   stars.forEach(([x,y],i)=>{g.globalAlpha=E(t,8,1)*Math.abs(Math.sin(t*3+i));g.fillText('✦',x,y)});
   const a=E(t,8.2,1.2);g.globalAlpha=a;g.fillStyle='#ffe7d0';g.font="600 36px 'Dancing Script',cursive";
@@ -166,9 +210,10 @@ function endIntro(){if(done)return;done=true;show('envScreen')}
 function loop(now){
   if(done)return;start??=now;const t=(now-start)/1000;
   frame(calm?10:t);
-  if(t>(calm?3:10))endIntro();else requestAnimationFrame(loop);
+  if(t>10)startReasons();
+  requestAnimationFrame(loop);
 }
-$('skip').onclick=endIntro;
+$('skip').onclick=()=>{start=performance.now()-10000};
 
 // Envelope and letter
 const env=$('env'),letter=$('letter');
@@ -259,6 +304,99 @@ $('gift').onclick=()=>{
   $('gift').animate([{rotate:'0deg'},{rotate:'-14deg'},{rotate:'12deg'},{rotate:'-8deg'},{rotate:'0deg'}],600);
   $('lockNote').textContent='Be patient, love. Not until Christmas ❤';fadeIn($('lockNote'),8);
 };
+
+// Tap-a-flower reasons
+const SPOTS=[[140,198],[268,195],[105,338],[296,335],[200,275]];
+const spots=()=>SPOTS.slice(0,CONFIG.reasons.length);
+const seen=new Set(),tapped=SPOTS.map(()=>-1e9);
+let asking=false;
+function startReasons(){if(asking)return;asking=true;$('skip').style.display='none';$('reasons').classList.add('on')}
+function drawSpots(t){
+  spots().forEach(([x,y],i)=>{
+    const age=(performance.now()-tapped[i])/1000;
+    g.save();g.globalAlpha=1;g.shadowColor='#ffd9a0';g.shadowBlur=18;g.textAlign='center';g.textBaseline='middle';
+    if(!seen.has(i)){g.strokeStyle='#fff1d8';g.lineWidth=2.5;g.beginPath();g.arc(x,y,28+4*Math.sin(t*4+i),0,6.283);g.stroke()}
+    g.fillStyle='#fff1d8';g.font='20px serif';g.fillText(seen.has(i)?'♥':'♡',x,y);
+    if(age<1.2){
+      g.globalAlpha=1-age/1.2;
+      const glow=g.createRadialGradient(x,y,0,x,y,40+age*60);glow.addColorStop(0,'#fff1d8cc');glow.addColorStop(1,'#ffb27e00');
+      g.fillStyle=glow;g.beginPath();g.arc(x,y,40+age*60,0,6.283);g.fill();
+      g.fillStyle='#ff8fa3';for(let k=0;k<8;k++)g.fillText('♥',x+Math.cos(k*.785)*age*90,y+Math.sin(k*.785)*age*90);
+    }
+    g.restore();
+  });
+}
+cv.onclick=e=>{
+  if(!asking)return;
+  const x=(e.clientX*W/innerWidth-(W-VW*S)/2)/S,y=(e.clientY*H/innerHeight-(H-VH*S)/2)/S;
+  const near=spots().map(([a,b],i)=>[Math.hypot(x-a,y-b),i]).sort((m,n)=>m[0]-n[0])[0];
+  if(!near||near[0]>55)return;
+  e.stopPropagation();const i=near[1];tapped[i]=performance.now();seen.add(i);
+  $('reason').textContent=CONFIG.reasons[i];$('found').textContent=`${seen.size} of ${spots().length}`;
+  fadeIn($('card'),14);
+  if(seen.size===spots().length&&$('toLetter').style.display!=='inline-block'){$('toLetter').style.display='inline-block';fadeIn($('toLetter'),14)}
+};
+$('toLetter').onclick=endIntro;
+
+// Falling carnations with a note inside
+const CARN=[['#8e1f4a','#f06a9b','#ffd0e0'],['#6e0c1c','#d9283c','#ff9a9a'],['#b9687a','#ffd3d8','#fff8f4']];
+function carnation(x,r,open,[dark,mid,light]){
+  x.save();x.globalAlpha=1-open;x.fillStyle=x.strokeStyle='#4f7f46';x.lineWidth=r*.1;x.lineCap='round';
+  x.beginPath();x.moveTo(0,r*.3);x.lineTo(0,r*1.15);x.stroke();
+  x.beginPath();x.moveTo(-r*.27,0);x.quadraticCurveTo(0,r*.95,r*.27,0);x.fill();x.restore();
+  const spread=2.3+3.983*open;
+  for(let k=0;k<4;k++){
+    const R=r*(1-k*.2)*(.6+.4*open),n=7-k,half=spread/n*.75;
+    const fill=x.createRadialGradient(0,0,0,0,0,R);fill.addColorStop(0,dark);fill.addColorStop(.65,mid);fill.addColorStop(1,light);
+    for(let j=0;j<n;j++){
+      const a=-1.5708+(j-(n-1)/2)*spread/n+k*.25*open;
+      x.beginPath();x.moveTo(0,0);
+      for(let m=0;m<=10;m++){const b=a-half+half*m/5,q=R*(m%2?1:.86);x.lineTo(Math.cos(b)*q,Math.sin(b)*q)}
+      x.closePath();x.fillStyle=fill;x.fill();x.strokeStyle=light;x.lineWidth=r*.012;x.stroke();
+    }
+  }
+}
+const sprites=CARN.map(c=>{const s=document.createElement('canvas');s.width=s.height=160;const x=s.getContext('2d');x.translate(80,72);carnation(x,66,.2,c);return s});
+const drop=y=>({x:30+Math.random()*(innerWidth-60),y,px:0,size:64+Math.random()*28,v:28+Math.random()*30,phase:Math.random()*6.28,color:Math.random()*3|0});
+const drops=Array.from({length:9},(_,i)=>drop(-30-i*65));
+const rain=$('rain'),rx=rain.getContext('2d');
+let last=0,deck=[],blooming;
+function fall(now){
+  requestAnimationFrame(fall);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!asking)return; // they start once the bouquet has formed
+  const r=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*r),h=Math.round(innerHeight*r);
+  if(rain.width!==w||rain.height!==h){rain.width=w;rain.height=h}
+  rx.setTransform(r,0,0,r,0,0);rx.clearRect(0,0,innerWidth,innerHeight);
+  drops.forEach((d,i)=>{
+    d.y+=d.v*dt;if(d.y>innerHeight+60)d=drops[i]=drop(-60);
+    d.px=d.x+Math.sin(now/900+d.phase)*22;
+    rx.save();rx.translate(d.px,d.y);rx.rotate(Math.sin(now/1100+d.phase)*.45);
+    rx.drawImage(sprites[d.color],-d.size/2,-d.size*.45,d.size,d.size);rx.restore();
+  });
+}
+requestAnimationFrame(fall);
+function openNote(color,text){
+  $('msg').textContent=text;$('note').classList.add('on');
+  const b=$('big').getContext('2d'),t0=performance.now();
+  cancelAnimationFrame(blooming);
+  (function bloom(now){
+    const p=Math.min(1,Math.max(0,(now-t0)/1200)),o=1-(1-p)**3;
+    b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,520,520);b.translate(260,260);b.rotate((o-1)*.8);
+    carnation(b,130+115*o,o,CARN[color]);
+    if(p<1)blooming=requestAnimationFrame(bloom);
+  })(t0);
+}
+function rainTap(e){
+  if(!asking||e.target.closest('button,#letter,#card'))return;
+  const i=drops.findIndex(d=>Math.hypot(e.clientX-d.px,e.clientY-d.y)<Math.max(34,d.size*.45));
+  if(i<0)return;
+  const {color}=drops[i];drops[i]=drop(-60);
+  if(!deck.length)deck=[...CONFIG.notes].sort(()=>Math.random()-.5); // all 20 before any repeat
+  openNote(color,deck.pop());
+}
+document.querySelectorAll('.screen').forEach(el=>el.addEventListener('click',rainTap));
+$('note').onclick=()=>$('note').classList.remove('on');
 </script>
 </body>
 </html>
