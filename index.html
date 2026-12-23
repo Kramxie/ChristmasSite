@@ -29,10 +29,21 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 #letter{width:min(100%,480px);min-height:50dvh;max-height:76dvh;overflow-y:auto;white-space:pre-line;text-align:left;background:#fff6e6;color:#4a2028;border-radius:10px;padding:30px 26px;box-shadow:0 0 50px #ffb27e55}
 .snow{position:fixed;top:-10px;border-radius:50%;background:#fff;pointer-events:none;animation:fall linear infinite;z-index:5}
 @keyframes fall{to{transform:translate(30px,110vh)}}
+#gift{font-size:88px;background:none;border:0;cursor:pointer;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 24px #ffb27e99)}
+#count{display:flex;gap:8px}
+#count div{min-width:64px;padding:12px 6px;border-radius:12px;background:#ffffff14;border:1px solid #ffe7d044;text-align:center;font-size:.75rem;text-transform:uppercase}
+#count b{display:block;font-size:2rem}
+.lockText{font:600 1.7rem 'Dancing Script',cursive;text-align:center}
 </style>
 </head>
 <body>
-<section id="startScreen" class="screen on"><button class="pill" id="go">🎁 Tap to open your gift</button></section>
+<section id="lockScreen" class="screen">
+  <p class="lockText" id="lockTitle"></p>
+  <button id="gift" aria-label="Locked gift">🎁</button>
+  <div id="count"><div><b></b>days</div><div><b></b>hours</div><div><b></b>mins</div><div><b></b>secs</div></div>
+  <p class="lockText" id="lockNote">Opens at midnight on Christmas ❤</p>
+</section>
+<section id="startScreen" class="screen"><button class="pill" id="go">🎁 Tap to open your gift</button></section>
 <button class="pill" id="mute" aria-label="Music on or off" style="position:fixed;top:16px;left:16px;z-index:9;display:none">🔊</button>
 <section id="intro" class="screen"><canvas id="c"></canvas><button class="pill" id="skip">Skip</button></section>
 <section id="envScreen" class="screen">
@@ -45,9 +56,10 @@ html,body{height:100%;background:#000;color:#ffe7d0;overflow:hidden;font-family:
 // ===== EDIT HERE =====
 const CONFIG = {
   her: "Lara",
+  unlock: "2026-12-25T00:00:00+08:00", // Philippine time. Use "" to turn the lock off
   song: "TheChristmasSong.mp3", // your copy of Olivia Dean - The Christmas Song, same folder
   letter: `Dear Lara,
-  
+
 I just wanna say na I'm really thankful na nakilala kita this year. Isa ka talaga sa mga unexpected blessings na dumating sa buhay ko, and I'm genuinely happy na naging part ka ng year ko.
 
 I know this year hasn't always been easy for you, and I've seen how hard you've been trying, especially with your reviews and everything you have to deal with. I hope na this Christmas gives you time to rest, enjoy, and appreciate yourself a little more.
@@ -220,6 +232,32 @@ $('go').onclick=()=>{
 $('mute').onclick=()=>{
   muted=!muted;if(song)song.muted=muted;else vol.gain.value=muted?0:1;
   $('mute').textContent=muted?'🔇':'🔊';
+};
+
+// Christmas lock. Add ?preview to the end of the link to skip it while testing.
+const opensAt=Date.parse(CONFIG.unlock||'');
+const locked=()=>opensAt>Date.now()&&!location.search.includes('preview');
+const boxes=[...document.querySelectorAll('#count b')];
+const fadeIn=(el,y)=>el.animate([{transform:`translateY(${y}px)`,opacity:0},{transform:'none',opacity:1}],400);
+let clock;
+function tick(){
+  const left=Math.max(0,Math.ceil((opensAt-Date.now())/1000));
+  [left/86400,left/3600%24,left/60%60,left%60].forEach((v,i)=>{
+    const text=String(Math.floor(v)).padStart(2,'0');
+    if(boxes[i].textContent!==text){boxes[i].textContent=text;fadeIn(boxes[i],-10)}
+  });
+}
+async function unlock(){
+  clearInterval(clock);
+  $('gift').animate([{transform:'none'},{transform:'scale(1.25) rotate(-8deg)'},{transform:'scale(1.8) rotate(8deg)',opacity:0}],{duration:1100,fill:'forwards'});
+  await wait(900);show('startScreen');
+}
+$('lockTitle').textContent=`Not yet, ${CONFIG.her}! 🎄`;
+if(locked()){show('lockScreen');tick();clock=setInterval(()=>{tick();if(!locked())unlock()},1000)}
+else show('startScreen');
+$('gift').onclick=()=>{
+  $('gift').animate([{rotate:'0deg'},{rotate:'-14deg'},{rotate:'12deg'},{rotate:'-8deg'},{rotate:'0deg'}],600);
+  $('lockNote').textContent='Be patient, love. Not until Christmas ❤';fadeIn($('lockNote'),8);
 };
 </script>
 </body>
